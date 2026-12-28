@@ -44,6 +44,9 @@ import kotlin.coroutines.cancellation.CancellationException
  *
  *  The predictive-back transition must be of type [ScreenTransitionPredictiveBack].
  *
+ *  A swipe from a side that is not in [swipeSides] is ignored. A back that is not a swipe, like a back button
+ *  or a back key, pops the current screen.
+ *
  *  Takes in a default [ScreenTransition] for when a screen enters and leaves the visible area.
  *
  *  [ScreenTransition.zIndex] is ignored. The incoming screen is drawn above the current one on a push or
@@ -158,13 +161,20 @@ public fun CurrentScreenPredictiveBack(
     PredictiveBackHandler(
         enabled = enabled && prevScreen != null && currentScreenCanPop,
         onBack = onBack@{ progress ->
-            val prevScreen = prevScreen ?: return@onBack
+            // A back can still arrive in the frame this handler gets disabled, its progress has to be collected even then
+            val prevScreen = prevScreen ?: return@onBack progress.collect()
 
             // Whether this gesture ever drove a transition
             var seeking = false
 
+            // Whether this back is a swipe from the left (0) or the right (1) side of the screen.
+            // A back button, a back key or Esc is not, it sends no events or events from no side.
+            var swiping = false
+
             progress
-                .filter { backEvent ->
+                .onEach { backEvent ->
+                    if (backEvent.swipeEdge == 0 || backEvent.swipeEdge == 1) swiping = true
+                }.filter { backEvent ->
                     swipeSides.contains(backEvent.swipeEdge)
                 }.onEach { backEvent ->
                     // Do not seek and follow finger if we are animating automatically with a push/pop/replace
@@ -184,7 +194,11 @@ public fun CurrentScreenPredictiveBack(
                     currentTransitionShouldBePredictiveBack = true
                     transitionState.seekTo(backEvent.progress, prevScreen)
                 }.onCompletion { cause ->
-                    if (!seeking) return@onCompletion
+                    if (!seeking) {
+                        // A swipe that never drove a transition is ignored, anything else still goes back
+                        if (cause == null && !swiping) navigator.pop()
+                        return@onCompletion
+                    }
                     when (cause) {
                         null -> {
                             navigator.pop()
