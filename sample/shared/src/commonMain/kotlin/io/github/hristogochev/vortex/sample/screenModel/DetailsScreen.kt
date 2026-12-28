@@ -13,7 +13,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.currentCompositeKeyHash
+import androidx.compose.runtime.currentCompositeKeyHashCode
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,7 +45,7 @@ data class DetailsScreen(
             )
         }
 
-        LaunchedEffect(currentCompositeKeyHash) {
+        LaunchedEffect(currentCompositeKeyHashCode) {
             screenModel.getItem(index)
         }
     }
